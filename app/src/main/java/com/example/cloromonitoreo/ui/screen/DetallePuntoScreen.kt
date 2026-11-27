@@ -41,7 +41,9 @@ fun DetallePuntoScreen(
     val mediciones by viewModel.mediciones.collectAsStateWithLifecycle()
 
     val puntoId = uiState.puntoSeleccionadoId ?: "G1-P1"
-    val actual = mediciones.find { it.puntoId == puntoId }
+    val actual = mediciones
+        .filter { it.puntoId == puntoId }
+        .maxByOrNull { it.fechaHora }
 
     var nuevoValorPpm by remember { mutableStateOf("") }
 

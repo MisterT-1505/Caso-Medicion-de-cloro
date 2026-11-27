@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.cloromonitoreo.data.model.Alerta
 import com.example.cloromonitoreo.data.model.CloroEstado
 import com.example.cloromonitoreo.data.model.TipoDesviacion
+import com.example.cloromonitoreo.data.model.ultimasPorPunto
 import com.example.cloromonitoreo.data.repository.CloroRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -29,7 +30,9 @@ class AlertasViewModel(
     // Convierte reactivamente las mediciones fuera de rango en objetos Alerta
     val alertasActivas: StateFlow<List<Alerta>> = repository.todasLasMediciones
         .map { mediciones ->
-            mediciones.filter { it.nivelCloroPpm < 3.00 || it.nivelCloroPpm > 5.00 }.map { med ->
+            mediciones.ultimasPorPunto()
+                .filter { it.nivelCloroPpm < 3.00 || it.nivelCloroPpm > 5.00 }
+                .map { med ->
                 val tipo = if (med.nivelCloroPpm < 2.00) {
                     TipoDesviacion.CLORO_INSUFICIENTE
                 } else if (med.nivelCloroPpm > 6.00) {

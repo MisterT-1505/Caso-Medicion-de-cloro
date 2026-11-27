@@ -12,10 +12,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -24,7 +26,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,6 +39,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.cloromonitoreo.data.model.ultimasPorPunto
+import com.example.cloromonitoreo.ui.viewmodel.ClimaUiState
+import com.example.cloromonitoreo.ui.viewmodel.ClimaViewModel
 import com.example.cloromonitoreo.ui.viewmodel.MonitoreoViewModel
 import java.util.Locale
 
@@ -42,20 +49,29 @@ import java.util.Locale
 @Composable
 fun HomeScreen(
     viewModel: MonitoreoViewModel,
+    climaViewModel: ClimaViewModel,
     usuarioNombre: String,
     usuarioRol: String
 ) {
     val mediciones by viewModel.mediciones.collectAsStateWithLifecycle()
+    val ultimas = mediciones.ultimasPorPunto()
 
-    val totalPuntos = mediciones.size
-    val normales = mediciones.count { it.estado == "Normal" }
-    val advertencias = mediciones.count { it.estado == "Advertencia" }
-    val criticos = mediciones.count { it.estado == "Crítico" }
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val climaState by climaViewModel.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(uiState.granjaSeleccionada) {
+        climaViewModel.cargar(uiState.granjaSeleccionada)
+    }
+
+    val totalPuntos = ultimas.size
+    val normales = ultimas.count { it.estado == "Normal" }
+    val advertencias = ultimas.count { it.estado == "Advertencia" }
+    val criticos = ultimas.count { it.estado == "Crítico" }
 
     // Estadísticas para Jefatura y Supervisión (Preguntas 3 y 28)
-    val promedioPpm = if (mediciones.isNotEmpty()) mediciones.map { it.nivelCloroPpm }.average() else 0.0
-    val minimoPpm = mediciones.minOfOrNull { it.nivelCloroPpm } ?: 0.0
-    val maximoPpm = mediciones.maxOfOrNull { it.nivelCloroPpm } ?: 0.0
+    val promedioPpm = if (ultimas.isNotEmpty()) ultimas.map { it.nivelCloroPpm }.average() else 0.0
+    val minimoPpm = ultimas.minOfOrNull { it.nivelCloroPpm } ?: 0.0
+    val maximoPpm = ultimas.maxOfOrNull { it.nivelCloroPpm } ?: 0.0
 
     // Estado interactivo y animaciones declarativas (Guía 12)
     var modoEnfoqueCritico by remember { mutableStateOf(false) }
@@ -111,6 +127,14 @@ fun HomeScreen(
                     maximo = maximoPpm
                 )
 
+                TarjetaClima(
+                    climaState = climaState,
+                    granja = uiState.granjaSeleccionada,
+                    onRefrescar = {
+                        climaViewModel.cargar(uiState.granjaSeleccionada, forzar = true)
+                    }
+                )
+
                 TarjetaReferenciaTecnica(totalPuntos = totalPuntos)
             }
         } else {
@@ -161,6 +185,14 @@ fun HomeScreen(
                         promedio = promedioPpm,
                         minimo = minimoPpm,
                         maximo = maximoPpm
+                    )
+
+                    TarjetaClima(
+                        climaState = climaState,
+                        granja = uiState.granjaSeleccionada,
+                        onRefrescar = {
+                            climaViewModel.cargar(uiState.granjaSeleccionada, forzar = true)
+                        }
                     )
                 }
             }
@@ -329,6 +361,62 @@ private fun TarjetaIndicadoresJefatura(
 }
 
 @Composable
+private fun TarjetaClima(
+    climaState: ClimaUiState,
+    granja: String,
+    onRefrescar: () -> Unit
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Cloud, contentDescription = null)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Clima actual · $granja",
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = onRefrescar, enabled = !climaState.cargando) {
+                    Text("Actualizar")
+                }
+            }
+
+            val clima = climaState.clima
+            when {
+                climaState.cargando -> Text(
+                    text = "Consultando Open-Meteo...",
+                    style = MaterialTheme.typography.bodySmall
+                )
+
+                clima != null -> {
+                    Text(
+                        text = "Temperatura: ${String.format(Locale.US, "%.1f", clima.temperaturaC)} °C",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(
+                        text = "Humedad relativa: ${String.format(Locale.US, "%.0f", clima.humedadPct)} %",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(
+                        text = "Precipitación: ${String.format(Locale.US, "%.1f", clima.precipitacionMm)} mm",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(
+                        text = "Fuente: Open-Meteo · ${clima.actualizado.replace('T', ' ')}",
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                }
+
+                else -> Text(
+                    text = climaState.error ?: "Clima no disponible",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun TarjetaReferenciaTecnica(totalPuntos: Int) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -341,7 +429,7 @@ private fun TarjetaReferenciaTecnica(totalPuntos: Int) {
             Text(text = "• Advertencia: 2.00 a <3.00 ppm o >5.00 a 6.00 ppm", style = MaterialTheme.typography.bodySmall)
             Text(text = "• Crítico: <2.00 ppm o >6.00 ppm", style = MaterialTheme.typography.bodySmall)
             Spacer(modifier = Modifier.height(6.dp))
-            Text(text = "Registros totales en SQLite: $totalPuntos", style = MaterialTheme.typography.labelSmall)
+            Text(text = "Puntos monitoreados: $totalPuntos", style = MaterialTheme.typography.labelSmall)
         }
     }
 }

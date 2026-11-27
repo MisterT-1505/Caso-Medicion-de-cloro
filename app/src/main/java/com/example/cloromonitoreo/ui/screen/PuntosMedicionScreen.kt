@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.cloromonitoreo.data.model.ultimasPorPunto
 import com.example.cloromonitoreo.ui.viewmodel.MonitoreoViewModel
 
 @SuppressLint("UnusedBoxWithConstraintsScope")
@@ -41,7 +42,9 @@ fun PuntosMedicionScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val mediciones by viewModel.mediciones.collectAsStateWithLifecycle()
 
-    val filtradas = mediciones.filter { it.granja == uiState.granjaSeleccionada }
+    val filtradas = mediciones
+        .filter { it.granja == uiState.granjaSeleccionada }
+        .ultimasPorPunto()
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         if (maxWidth < 600.dp) {

@@ -15,15 +15,18 @@ interface MedicionDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertarTodas(mediciones: List<MedicionEntity>)
 
-    @Query("SELECT * FROM mediciones ORDER BY id DESC")
+    @Query("SELECT * FROM mediciones ORDER BY fechaHora DESC, id DESC")
     fun obtenerTodas(): Flow<List<MedicionEntity>>
 
-    @Query("SELECT * FROM mediciones WHERE granja = :granja ORDER BY id DESC")
+    @Query("SELECT * FROM mediciones WHERE granja = :granja ORDER BY fechaHora DESC, id DESC")
     fun obtenerPorGranja(granja: String): Flow<List<MedicionEntity>>
 
-    @Query("SELECT * FROM mediciones WHERE puntoId = :puntoId ORDER BY id DESC")
+    @Query("SELECT * FROM mediciones WHERE puntoId = :puntoId ORDER BY fechaHora DESC, id DESC")
     fun obtenerHistorialPunto(puntoId: String): Flow<List<MedicionEntity>>
 
     @Query("SELECT COUNT(*) FROM mediciones")
     suspend fun contarMediciones(): Int
+
+    @Query("DELETE FROM mediciones WHERE granja = :granja")
+    suspend fun eliminarPorGranja(granja: String)
 }

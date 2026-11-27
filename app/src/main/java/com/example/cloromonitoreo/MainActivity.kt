@@ -12,13 +12,15 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.example.cloromonitoreo.data.local.AppDatabase
 import com.example.cloromonitoreo.data.local.NotificacionHelper
-import com.example.cloromonitoreo.data.repository.CloroApiService
+import com.example.cloromonitoreo.data.remote.RetrofitClient
+import com.example.cloromonitoreo.data.repository.ClimaRepository
 import com.example.cloromonitoreo.data.repository.CloroRepository
 import com.example.cloromonitoreo.data.repository.PreferenciasRepository
 import com.example.cloromonitoreo.ui.navigation.AppNavigation
 import com.example.cloromonitoreo.ui.theme.CloromonitoreoTheme
 import com.example.cloromonitoreo.ui.viewmodel.AlertasViewModel
 import com.example.cloromonitoreo.ui.viewmodel.AuthViewModel
+import com.example.cloromonitoreo.ui.viewmodel.ClimaViewModel
 import com.example.cloromonitoreo.ui.viewmodel.MonitoreoViewModel
 import com.example.cloromonitoreo.ui.viewmodel.RegistroAccionViewModel
 
@@ -38,15 +40,17 @@ class MainActivity : ComponentActivity() {
         val cloroRepository = CloroRepository(
             medicionDao = database.medicionDao(),
             accionCorrectivaDao = database.accionCorrectivaDao(),
-            apiService = CloroApiService(),
+            medicionesApi = RetrofitClient.medicionesApi,
             notificacionHelper = notificacionHelper
         )
         val preferenciasRepository = PreferenciasRepository(applicationContext)
+        val climaRepository = ClimaRepository(RetrofitClient.climaApi)
 
         val authViewModel = AuthViewModel(preferenciasRepository)
         val monitoreoViewModel = MonitoreoViewModel(cloroRepository)
         val alertasViewModel = AlertasViewModel(cloroRepository)
         val registroAccionViewModel = RegistroAccionViewModel(cloroRepository)
+        val climaViewModel = ClimaViewModel(climaRepository)
 
         setContent {
             CloromonitoreoTheme {
@@ -55,7 +59,8 @@ class MainActivity : ComponentActivity() {
                         authViewModel = authViewModel,
                         monitoreoViewModel = monitoreoViewModel,
                         alertasViewModel = alertasViewModel,
-                        registroAccionViewModel = registroAccionViewModel
+                        registroAccionViewModel = registroAccionViewModel,
+                        climaViewModel = climaViewModel
                     )
                 }
             }

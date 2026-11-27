@@ -1,9 +1,22 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     id("com.google.devtools.ksp")
 }
+
+val localProperties = Properties().apply {
+    val archivo = rootProject.file("local.properties")
+    if (archivo.exists()) {
+        archivo.inputStream().use { load(it) }
+    }
+}
+
+// 10.0.2.2 es el host del PC visto desde el emulador de Android.
+// Para un celular físico, cambiar API_HOST en local.properties por la IP LAN del PC.
+val apiHost = localProperties.getProperty("API_HOST") ?: "10.0.2.2"
 
 android {
     namespace = "com.example.cloromonitoreo" // mantén tu namespace original si es distinto
@@ -17,6 +30,9 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        buildConfigField("String", "API_MEDICIONES_BASE_URL", "\"http://$apiHost:8081/\"")
+        buildConfigField("String", "API_OPERACIONES_BASE_URL", "\"http://$apiHost:8082/\"")
     }
 
     buildTypes {
@@ -37,6 +53,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
@@ -71,6 +88,11 @@ dependencies {
 
     // Coil para imágenes (Guía Cámara y Galería)
     implementation("io.coil-kt:coil-compose:2.7.0")
+
+    // Retrofit + OkHttp para consumir ms-mediciones y ms-operaciones
+    implementation("com.squareup.retrofit2:retrofit:2.11.0")
+    implementation("com.squareup.retrofit2:converter-gson:2.11.0")
+    implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
 
     // Pruebas unitarias y de UI
     testImplementation(libs.junit)

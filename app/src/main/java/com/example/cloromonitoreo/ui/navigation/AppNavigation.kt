@@ -40,6 +40,7 @@ import com.example.cloromonitoreo.ui.screen.PuntosMedicionScreen
 import com.example.cloromonitoreo.ui.screen.RegistroAccionScreen
 import com.example.cloromonitoreo.ui.viewmodel.AlertasViewModel
 import com.example.cloromonitoreo.ui.viewmodel.AuthViewModel
+import com.example.cloromonitoreo.ui.viewmodel.ClimaViewModel
 import com.example.cloromonitoreo.ui.viewmodel.MonitoreoViewModel
 import com.example.cloromonitoreo.ui.viewmodel.RegistroAccionViewModel
 import kotlinx.coroutines.launch
@@ -50,7 +51,8 @@ fun AppNavigation(
     authViewModel: AuthViewModel,
     monitoreoViewModel: MonitoreoViewModel,
     alertasViewModel: AlertasViewModel,
-    registroAccionViewModel: RegistroAccionViewModel
+    registroAccionViewModel: RegistroAccionViewModel,
+    climaViewModel: ClimaViewModel
 ) {
     val navController = rememberNavController()
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
@@ -200,6 +202,7 @@ fun AppNavigation(
                 composable(AppRoutes.HOME) {
                     HomeScreen(
                         viewModel = monitoreoViewModel,
+                        climaViewModel = climaViewModel,
                         usuarioNombre = nombreUsuario,
                         usuarioRol = rolUsuario
                     )

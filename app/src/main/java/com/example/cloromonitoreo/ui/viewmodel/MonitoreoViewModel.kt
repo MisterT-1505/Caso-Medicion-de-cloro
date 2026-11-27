@@ -36,6 +36,14 @@ class MonitoreoViewModel(
     init {
         viewModelScope.launch {
             repository.sembrarDatosIniciales()
+            try {
+                repository.refrescarDesdeApi(_uiState.value.granjaSeleccionada)
+                _uiState.update { it.copy(mensajeApi = "Datos cargados desde el backend") }
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(mensajeApi = "Sin conexión al backend. Usando datos locales.")
+                }
+            }
         }
     }
 
@@ -55,6 +63,16 @@ class MonitoreoViewModel(
 
     fun seleccionarGranja(granja: String) {
         _uiState.update { it.copy(granjaSeleccionada = granja, mensajeApi = null) }
+        viewModelScope.launch {
+            try {
+                repository.refrescarDesdeApi(granja)
+                _uiState.update { it.copy(mensajeApi = "Datos de $granja actualizados") }
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(mensajeApi = "No se pudo conectar al backend. Se muestran datos locales.")
+                }
+            }
+        }
     }
 
     fun seleccionarPunto(puntoId: String) {
@@ -69,20 +87,29 @@ class MonitoreoViewModel(
         val granjaActual = _uiState.value.granjaSeleccionada
         viewModelScope.launch {
             _uiState.update { it.copy(sincronizandoApi = true, mensajeApi = "Consultando sensores...") }
-            val criticas = repository.sincronizarMedicionesDesdeApi(granjaActual)
-            val resumen = if (criticas > 0) {
-                "API sincronizada: $criticas alerta(s) detectada(s)"
-            } else {
-                "API sincronizada: Puntos actualizados con normalidad"
+            try {
+                val criticas = repository.sincronizarMedicionesDesdeApi(granjaActual)
+                val resumen = if (criticas > 0) {
+                    "API sincronizada: $criticas alerta(s) detectada(s)"
+                } else {
+                    "API sincronizada: Puntos actualizados con normalidad"
+                }
+                _uiState.update { it.copy(sincronizandoApi = false, mensajeApi = resumen) }
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        sincronizandoApi = false,
+                        mensajeApi = "Error: no se pudo conectar con el backend (${e.message ?: "sin conexión"})"
+                    )
+                }
             }
-            _uiState.update { it.copy(sincronizandoApi = false, mensajeApi = resumen) }
         }
     }
 
     fun registrarNuevaMedicion(puntoId: String, granja: String, galpon: String, nivelPpm: Double) {
         viewModelScope.launch {
             val estadoCalculado = calcularEstadoCloro(nivelPpm)
-            val formatoFecha = SimpleDateFormat("HH:mm", Locale.getDefault())
+            val formatoFecha = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
             val nuevaMedicion = MedicionEntity(
                 puntoId = puntoId,
                 granja = granja,

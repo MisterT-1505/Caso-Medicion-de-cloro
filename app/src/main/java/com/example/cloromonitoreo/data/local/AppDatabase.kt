@@ -11,7 +11,7 @@ import com.example.cloromonitoreo.data.local.entity.MedicionEntity
 
 @Database(
     entities = [MedicionEntity::class, AccionCorrectivaEntity::class],
-    version = 2, // Subimos a 2 tras agregar imagenUri
+    version = 3, // 3: se limpia la caché local al cambiar el formato de fecha
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {

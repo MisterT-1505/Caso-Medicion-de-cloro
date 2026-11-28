@@ -2,10 +2,12 @@ package com.example.cloromonitoreo.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.cloromonitoreo.BuildConfig
 import com.example.cloromonitoreo.data.local.entity.AccionCorrectivaEntity
 import com.example.cloromonitoreo.data.local.entity.MedicionEntity
 import com.example.cloromonitoreo.data.model.calcularEstadoCloro
 import com.example.cloromonitoreo.data.repository.CloroRepository
+import com.example.cloromonitoreo.data.repository.ResultadoRegistroMedicion
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -23,7 +25,9 @@ data class MonitoreoUiState(
     val puntoSeleccionadoId: String? = null,
     val periodoHistorial: String = "24 horas",
     val sincronizandoApi: Boolean = false,
-    val mensajeApi: String? = null
+    val mensajeApi: String? = null,
+    /** Resultado del último registro manual hecho desde el detalle del punto. */
+    val mensajeRegistro: String? = null
 )
 
 class MonitoreoViewModel(
@@ -108,6 +112,7 @@ class MonitoreoViewModel(
 
     fun registrarNuevaMedicion(puntoId: String, granja: String, galpon: String, nivelPpm: Double) {
         viewModelScope.launch {
+            _uiState.update { it.copy(mensajeRegistro = "Guardando medición...") }
             val estadoCalculado = calcularEstadoCloro(nivelPpm)
             val formatoFecha = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
             val nuevaMedicion = MedicionEntity(
@@ -118,7 +123,23 @@ class MonitoreoViewModel(
                 estado = estadoCalculado.etiqueta,
                 fechaHora = formatoFecha.format(Date())
             )
-            repository.registrarMedicion(nuevaMedicion)
+
+            when (val resultado = repository.registrarMedicion(nuevaMedicion)) {
+                is ResultadoRegistroMedicion.EnBackend -> _uiState.update {
+                    it.copy(
+                        mensajeRegistro = "Medición guardada en el backend: " +
+                            "$puntoId = ${resultado.medicion.nivelCloroPpm} ppm"
+                    )
+                }
+
+                is ResultadoRegistroMedicion.SoloLocal -> _uiState.update {
+                    it.copy(
+                        mensajeRegistro = "ATENCIÓN: la medición quedó solo en el teléfono " +
+                            "(${resultado.motivo}). No llegó al backend " +
+                            "(${BuildConfig.API_MEDICIONES_BASE_URL})."
+                    )
+                }
+            }
         }
     }
 

@@ -66,6 +66,7 @@ fun DetallePuntoScreen(
 
                 TarjetaSimulacionPunto(
                     nuevoValorPpm = nuevoValorPpm,
+                    mensaje = uiState.mensajeRegistro,
                     onValorChange = { nuevoValorPpm = it },
                     onRegistrar = {
                         val valor = nuevoValorPpm.replace(',', '.').toDoubleOrNull()
@@ -116,6 +117,7 @@ fun DetallePuntoScreen(
                 ) {
                     TarjetaSimulacionPunto(
                         nuevoValorPpm = nuevoValorPpm,
+                        mensaje = uiState.mensajeRegistro,
                         onValorChange = { nuevoValorPpm = it },
                         onRegistrar = {
                             val valor = nuevoValorPpm.replace(',', '.').toDoubleOrNull()
@@ -159,6 +161,7 @@ private fun TarjetaInfoPunto(
 @Composable
 private fun TarjetaSimulacionPunto(
     nuevoValorPpm: String,
+    mensaje: String?,
     onValorChange: (String) -> Unit,
     onRegistrar: () -> Unit
 ) {
@@ -181,7 +184,15 @@ private fun TarjetaSimulacionPunto(
                 onClick = onRegistrar,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Registrar Medición en Room")
+                Text("Registrar Medición")
+            }
+            mensaje?.let {
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }

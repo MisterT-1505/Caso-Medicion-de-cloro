@@ -13,6 +13,15 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+/** Resultado de registrar una medición: si se pudo enviar al backend o no. */
+sealed interface ResultadoRegistroMedicion {
+    /** La medición quedó guardada en ms-mediciones y en la caché local. */
+    data class EnBackend(val medicion: MedicionEntity) : ResultadoRegistroMedicion
+
+    /** El backend no respondió: quedó solo en Room y hay que reintentar. */
+    data class SoloLocal(val medicion: MedicionEntity, val motivo: String) : ResultadoRegistroMedicion
+}
+
 class CloroRepository(
     private val medicionDao: MedicionDao,
     private val accionCorrectivaDao: AccionCorrectivaDao,
@@ -35,8 +44,8 @@ class CloroRepository(
         medicionDao.insertarTodas(remotas.map { it.toEntity() })
     }
 
-    suspend fun registrarMedicion(medicion: MedicionEntity) {
-        try {
+    suspend fun registrarMedicion(medicion: MedicionEntity): ResultadoRegistroMedicion {
+        val resultado = try {
             val remota = medicionesApi.crearMedicion(
                 MedicionRequestDto(
                     puntoId = medicion.puntoId,
@@ -46,10 +55,14 @@ class CloroRepository(
                     fechaHora = null
                 )
             )
-            medicionDao.insertar(remota.toEntity())
+            val entidad = remota.toEntity()
+            medicionDao.insertar(entidad)
+            ResultadoRegistroMedicion.EnBackend(entidad)
         } catch (e: Exception) {
-            // Si el backend no está disponible, se conserva el registro local.
+            // Si el backend no está disponible, se conserva el registro local
+            // y se informa al usuario para que sepa que NO llegó al servidor.
             medicionDao.insertar(medicion)
+            ResultadoRegistroMedicion.SoloLocal(medicion, describirError(e))
         }
 
         if (medicion.nivelCloroPpm < 2.00 || medicion.nivelCloroPpm > 6.00) {
@@ -60,6 +73,16 @@ class CloroRepository(
                 medicion.nivelCloroPpm
             )
         }
+
+        return resultado
+    }
+
+    private fun describirError(e: Exception): String = when (e) {
+        is java.net.ConnectException -> "no se pudo conectar al backend"
+        is java.net.SocketTimeoutException -> "el backend no respondió a tiempo"
+        is java.net.UnknownHostException -> "host del backend desconocido"
+        is retrofit2.HttpException -> "el backend respondió con error ${e.code()}"
+        else -> e.message ?: e.javaClass.simpleName
     }
 
     suspend fun sincronizarMedicionesDesdeApi(granja: String): Int {

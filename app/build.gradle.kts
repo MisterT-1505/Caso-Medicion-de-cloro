@@ -17,6 +17,8 @@ val localProperties = Properties().apply {
 // 10.0.2.2 es el host del PC visto desde el emulador de Android.
 // Para un celular físico, cambiar API_HOST en local.properties por la IP LAN del PC.
 val apiHost = localProperties.getProperty("API_HOST") ?: "10.0.2.2"
+val apiMedPort = localProperties.getProperty("API_MED_PORT") ?: "6767"
+val apiOpsPort = localProperties.getProperty("API_OPS_PORT") ?: "8082"
 
 android {
     namespace = "com.example.cloromonitoreo" // mantén tu namespace original si es distinto
@@ -31,8 +33,8 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        buildConfigField("String", "API_MEDICIONES_BASE_URL", "\"http://$apiHost:8081/\"")
-        buildConfigField("String", "API_OPERACIONES_BASE_URL", "\"http://$apiHost:8082/\"")
+        buildConfigField("String", "API_MEDICIONES_BASE_URL", "\"http://$apiHost:$apiMedPort/\"")
+        buildConfigField("String", "API_OPERACIONES_BASE_URL", "\"http://$apiHost:$apiOpsPort/\"")
     }
 
     buildTypes {

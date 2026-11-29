@@ -118,12 +118,16 @@ class CloroRepository(
 
     suspend fun sembrarDatosIniciales() {
         if (medicionDao.contarMediciones() == 0) {
-            val hoy = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
+            val formato = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
+            val ahora = System.currentTimeMillis()
+            fun haceMinutos(minutos: Int): String =
+                formato.format(Date(ahora - minutos * 60_000L))
+
             val semillas = listOf(
-                MedicionEntity(puntoId = "G1-P1", granja = "Granja Melipilla", galpon = "Galpón 1", nivelCloroPpm = 3.80, estado = "Normal", fechaHora = "$hoy 10:00"),
-                MedicionEntity(puntoId = "G1-P2", granja = "Granja Melipilla", galpon = "Galpón 2", nivelCloroPpm = 2.40, estado = "Advertencia", fechaHora = "$hoy 10:05"),
-                MedicionEntity(puntoId = "G1-P3", granja = "Granja Melipilla", galpon = "Galpón 3", nivelCloroPpm = 1.60, estado = "Crítico", fechaHora = "$hoy 10:10"),
-                MedicionEntity(puntoId = "G1-P4", granja = "Granja Melipilla", galpon = "Galpón 4", nivelCloroPpm = 4.20, estado = "Normal", fechaHora = "$hoy 10:15")
+                MedicionEntity(puntoId = "G1-P1", granja = "Granja Melipilla", galpon = "Galpón 1", nivelCloroPpm = 3.80, estado = "Normal", fechaHora = haceMinutos(30)),
+                MedicionEntity(puntoId = "G1-P2", granja = "Granja Melipilla", galpon = "Galpón 2", nivelCloroPpm = 2.40, estado = "Advertencia", fechaHora = haceMinutos(25)),
+                MedicionEntity(puntoId = "G1-P3", granja = "Granja Melipilla", galpon = "Galpón 3", nivelCloroPpm = 1.60, estado = "Crítico", fechaHora = haceMinutos(20)),
+                MedicionEntity(puntoId = "G1-P4", granja = "Granja Melipilla", galpon = "Galpón 4", nivelCloroPpm = 4.20, estado = "Normal", fechaHora = haceMinutos(15))
             )
             medicionDao.insertarTodas(semillas)
         }

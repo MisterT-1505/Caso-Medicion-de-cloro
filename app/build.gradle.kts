@@ -14,6 +14,15 @@ val localProperties = Properties().apply {
     }
 }
 
+// Firma del APK release. Las credenciales están en keystore.properties
+// (llave de demostración del proyecto, no reutilizar fuera de este trabajo).
+val keystoreProperties = Properties().apply {
+    val archivo = rootProject.file("keystore.properties")
+    if (archivo.exists()) {
+        archivo.inputStream().use { load(it) }
+    }
+}
+
 // 10.0.2.2 es el host del PC visto desde el emulador de Android.
 // Para un celular físico, cambiar API_HOST en local.properties por la IP LAN del PC.
 val apiHost = localProperties.getProperty("API_HOST") ?: "10.0.2.2"
@@ -37,8 +46,22 @@ android {
         buildConfigField("String", "API_OPERACIONES_BASE_URL", "\"http://$apiHost:$apiOpsPort/\"")
     }
 
+    signingConfigs {
+        if (keystoreProperties.getProperty("storeFile") != null) {
+            create("release") {
+                storeFile = rootProject.file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (keystoreProperties.getProperty("storeFile") != null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

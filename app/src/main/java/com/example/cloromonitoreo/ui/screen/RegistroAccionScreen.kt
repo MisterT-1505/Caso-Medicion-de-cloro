@@ -309,7 +309,7 @@ private fun BotonesAccion(
             .fillMaxWidth()
             .height(50.dp)
     ) {
-        Text("Guardar Acción en SQLite")
+        Text("Guardar Acción Correctiva")
     }
 
     OutlinedButton(

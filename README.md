@@ -1,42 +1,298 @@
-# Caso-Medicion-de-cloro
+# App Cloro — Monitoreo de cloro en bebederos avícolas
 
-Aplicación móvil Android (Kotlin + Jetpack Compose + Room + Retrofit) para el monitoreo de niveles de cloro en bebederos, gestión de alertas sanitarias y registro de acciones correctivas.
+Aplicación Android nativa (Kotlin + Jetpack Compose) para monitorear el nivel
+de cloro de los bebederos de una red de granjas avícolas, detectar
+desviaciones, registrar acciones correctivas y validarlas por supervisión.
 
-## Arquitectura y Microservicios
+| | |
+|---|---|
+| **Asignatura** | DSY1105 — Desarrollo de Aplicaciones Móviles |
+| **Evaluación** | Parcial 4 (Experiencia 3): app funcional + microservicios + pruebas + APK firmado |
+| **Integrantes** | Benjamin ([MisterT-1505](https://github.com/MisterT-1505)) y Javier |
+| **App** | <https://github.com/MisterT-1505/Caso-Medicion-de-cloro> |
+| **Backend** | <https://github.com/MisterT-1505/AppCloroBackend> |
+| **Paquete** | `com.example.cloromonitoreo` |
+| **Versión** | 1.0 (versionCode 1) |
 
-La app consume dos microservicios Spring Boot del repositorio `AppCloroBackend`:
+## Contexto
 
-| Microservicio | Puerto por defecto | Responsabilidad |
-| :--- | :---: | :--- |
-| `ms-mediciones` | `6767` | Registro, consulta y simulación de mediciones de cloro (ppm). |
-| `ms-operaciones` | `8082` | Autenticación de usuarios, alertas activas, acciones correctivas y validación de supervisor. |
+En una red de granjas avícolas el cloro del agua de bebida debe mantenerse en
+un rango seguro para evitar enfermedades. Hoy la medición se hace a mano, en
+planillas, y las desviaciones se detectan tarde. La app digitaliza ese proceso:
+el operario registra o simula la lectura de cada punto (galpón), la app evalúa
+el nivel, genera alertas cuando está fuera de rango y permite documentar la
+corrección con foto, responsable y nuevo nivel. El supervisor valida y cierra
+la acción. El clima de la granja se consulta en línea para contextualizar la
+medición.
 
-> En el emulador de Android se usa `10.0.2.2` como host del PC. Para probar en un celular físico, configura `API_HOST=<IP_LAN_DEL_PC>` en `local.properties`.
+## Funcionalidades
 
-## Endpoints consumidos de `ms-operaciones` (`:8082`)
+- **Login real** contra `ms-operaciones` (correo + contraseña) con roles
+  `OPERARIO`, `SUPERVISOR` y `JEFATURA`; sin usuarios hardcodeados.
+- **Panel de control** con bienvenida por rol, contadores Normal / Advertencia /
+  Crítico, indicadores (promedio, mínimo y máximo), clima actual y referencia
+  de rangos técnicos.
+- **Puntos de medición**: 3 granjas × 4 galpones = 12 puntos cargados desde el
+  backend; última lectura por punto, estado y hora.
+- **Simulación de sensores**: `POST /api/mediciones/simular` genera lecturas y
+  la app las guarda en Room y evalúa cada una.
+- **Registro manual** de una medición con validación de rango; informa si quedó
+  guardada en el backend o solo en el teléfono.
+- **Alertas** sincronizadas con `ms-operaciones`: se crean automáticamente
+  cuando una lectura queda fuera de 3.00–5.00 ppm, tanto al registrar a mano
+  como al sincronizar sensores. Se pueden filtrar solo las críticas.
+- **Acciones correctivas** con descripción, responsable, nuevo nivel de cloro y
+  respaldo fotográfico (cámara o galería). Al guardar se envía al backend y se
+  resuelve la alerta asociada.
+- **Validación de supervisor**: solo `SUPERVISOR` y `JEFATURA` ven el botón
+  para validar y cerrar la acción.
+- **Historial** con filtros por período (24 h, 7 días, 30 días) y por tipo
+  (mediciones o acciones correctivas).
+- **Notificaciones locales** cuando se detecta una lectura crítica.
+- **Room como caché**: si el backend no responde, la app sigue mostrando los
+  últimos datos y avisa del problema de conexión.
+- **Clima en línea** con Open-Meteo (temperatura, humedad y precipitación).
 
-* `POST /api/auth/login` — Inicio de sesión con correo y contraseña.
-* `GET /api/usuarios` — Listado de usuarios registrados.
-* `GET /api/alertas` — Consulta de alertas (filtrable por `granja` y `resuelta`).
-* `POST /api/alertas` — Creación de alerta ante mediciones fuera de rango.
-* `PATCH /api/alertas/{id}/resolver` — Marca una alerta como resuelta al aplicar una corrección.
-* `GET /api/acciones` — Listado de acciones correctivas.
-* `POST /api/acciones` — Registro de una nueva acción correctiva.
-* `PUT /api/acciones/{id}` — Actualización de una acción correctiva.
-* `DELETE /api/acciones/{id}` — Eliminación de una acción correctiva (rol Supervisor/Jefatura).
-* `PATCH /api/acciones/{id}/validar` — Validación y cierre de una acción por parte del Supervisor.
+## Arquitectura
+
+```text
+┌──────────────────────────┐   Retrofit / HTTP   ┌────────────────────────────┐
+│ App Android              │ ──────────────────► │ ms-mediciones  :6767       │
+│ Kotlin + Jetpack Compose │                     │ Spring Boot + H2 (archivo) │
+│ Room (caché local)       │ ──────────────────► │ ms-operaciones :8082       │
+│                          │                     │ Spring Boot + H2 (archivo) │
+│                          │ ──────────────────► │ Open-Meteo (HTTPS)         │
+└──────────────────────────┘                     └────────────────────────────┘
+```
+
+- La app es la única que conoce a los dos microservicios: **no comparten base
+  de datos**. `ms-mediciones` guarda mediciones y `ms-operaciones` guarda
+  usuarios, alertas y acciones.
+- Room replica lo necesario para funcionar sin red (mediciones y acciones).
+- La URL de cada servicio se inyecta en tiempo de compilación desde
+  `local.properties` (`BuildConfig.API_MEDICIONES_BASE_URL` y
+  `BuildConfig.API_OPERACIONES_BASE_URL`).
+
+### Estructura del código
+
+```text
+app/src/main/java/com/example/cloromonitoreo/
+├── data/
+│   ├── local/          Room: entidades, DAOs y base de datos
+│   ├── model/          Reglas de negocio (rango de cloro, última por punto)
+│   ├── remote/         Retrofit, APIs, DTOs y mappers
+│   └── repository/     CloroRepository y ClimaRepository
+├── ui/
+│   ├── navigation/     Drawer + NavHost
+│   ├── screen/         Login, Panel, Puntos, Detalle, Alertas, Acción, Historial
+│   └── viewmodel/      Auth, Monitoreo, Alertas, RegistroAccion, Clima
+└── MainActivity.kt
+```
+
+## Regla de cloro
+
+| Estado | Rango (ppm) |
+|---|---|
+| Normal | 3.00 a 5.00 |
+| Advertencia | 2.00 a < 3.00, o > 5.00 a 6.00 |
+| Crítico | < 2.00, o > 6.00 |
+
+La misma regla se aplica en la app y en los datos semilla del backend.
+
+## Capturas
+
+| Login | Panel de control |
+|---|---|
+| ![Login](docs/capturas/01-login.png) | ![Panel](docs/capturas/02-inicio.png) |
+
+| Puntos de medición | Detalle y simulación |
+|---|---|
+| ![Puntos](docs/capturas/03-puntos.png) | ![Detalle](docs/capturas/04-detalle.png) |
+
+| Medición guardada en el backend | Alertas sincronizadas |
+|---|---|
+| ![Medición](docs/capturas/05-medicion.png) | ![Alertas](docs/capturas/06-alertas.png) |
+
+| Acción correctiva | Acción validada por supervisor |
+|---|---|
+| ![Acción](docs/capturas/07-accion.png) | ![Validación](docs/capturas/10-validacion.png) |
+
+| Historial de mediciones | Historial de acciones |
+|---|---|
+| ![Historial](docs/capturas/08-historial.png) | ![Acciones](docs/capturas/09-acciones.png) |
+
+Las capturas se tomaron en el emulador con el APK **release firmado** y ambos
+microservicios levantados.
+
+## Requisitos
+
+- Android Studio (Ladybug o superior) y Android SDK 35.
+- JDK 21 para compilar (el proyecto usa `sourceCompatibility 11`).
+- Backend `AppCloroBackend` con JDK 21 y Maven Wrapper (incluido).
+- Emulador (API 26+) o celular físico con Android 8.0 o superior.
+
+## Configuración de la conexión
+
+Crear `local.properties` en la raíz de `App/` (no se versiona):
+
+```properties
+sdk.dir=C\:\\Users\\<usuario>\\AppData\\Local\\Android\\Sdk
+
+# Emulador: 10.0.2.2 es el PC visto desde el emulador.
+# Celular físico: usar la IP LAN del PC, por ejemplo 192.168.1.50.
+API_HOST=10.0.2.2
+API_MED_PORT=6767
+API_OPS_PORT=8082
+```
+
+> La IP y los puertos se insertan al compilar. Si cambias `API_HOST` debes
+> volver a compilar el APK (debug o release).
+
+## Cómo ejecutar
+
+1. **Levantar el backend** (dos terminales, desde `AppCloroBackend/`):
+
+   ```powershell
+   cd ms-mediciones
+   .\mvnw.cmd spring-boot:run     # http://localhost:6767
+
+   cd ms-operaciones
+   .\mvnw.cmd spring-boot:run     # http://localhost:8082
+   ```
+
+   Verificar: <http://localhost:6767/api/health> y
+   <http://localhost:8082/api/health>.
+
+2. **Compilar e instalar la app**:
+
+   ```powershell
+   cd App
+   .\gradlew.bat :app:assembleDebug
+   .\gradlew.bat :app:installDebug
+   ```
+
+   O abrir `App/` en Android Studio y ejecutar en el emulador.
+
+3. **Ingresar** con una de las cuentas de prueba.
+4. Si se prueba en un celular físico: misma red WiFi que el PC, `API_HOST` con
+   la IP LAN, recompilar y permitir los puertos 6767 y 8082 en el firewall de
+   Windows.
 
 ## Credenciales de prueba (`ms-operaciones`)
 
-| Rol | Correo | Contraseña |
-| :--- | :--- | :--- |
-| Operario | `operario@appcloro.cl` | `123456` |
-| Supervisor | `supervisor@appcloro.cl` | `123456` |
-| Operario | `javier@appcloro.cl` | `123456` |
-| Jefatura | `jefatura@appcloro.cl` | `123456` |
+| Rol | Correo | Contraseña | Granja asignada |
+|---|---|---|---|
+| Operario | `operario@appcloro.cl` | `123456` | Granja Melipilla |
+| Supervisor | `supervisor@appcloro.cl` | `123456` | Granja Melipilla |
+| Operario | `javier@appcloro.cl` | `123456` | Granja Paine |
+| Jefatura | `jefatura@appcloro.cl` | `123456` | Todas las granjas |
 
-## Compilación y pruebas
+La pantalla de login tiene botones de autocompletado para las cuentas de
+operario y supervisor.
 
-```bash
-./gradlew.bat assembleDebug
-./gradlew.bat testDebugUnitTest
+## Endpoints consumidos
+
+### `ms-mediciones` (`:6767`)
+
+| Método | Ruta | Uso en la app |
+|---|---|---|
+| GET | `/api/health` | Verificar disponibilidad |
+| GET | `/api/granjas` | Listar granjas |
+| GET | `/api/puntos?granja=` | Puntos de medición |
+| GET | `/api/mediciones/ultimas?granja=` | Última lectura por punto |
+| GET | `/api/mediciones/punto/{puntoId}` | Historial de un punto |
+| POST | `/api/mediciones` | Registrar medición manual |
+| PUT | `/api/mediciones/{id}` | Actualizar medición |
+| DELETE | `/api/mediciones/{id}` | Eliminar medición |
+| POST | `/api/mediciones/simular?granja=` | Simular sensores |
+
+### `ms-operaciones` (`:8082`)
+
+| Método | Ruta | Uso en la app |
+|---|---|---|
+| GET | `/api/health` | Verificar disponibilidad |
+| POST | `/api/auth/login` | Inicio de sesión |
+| GET | `/api/usuarios` | Listado de usuarios |
+| GET | `/api/alertas?granja=&resuelta=` | Alertas activas |
+| POST | `/api/alertas` | Crear alerta por lectura fuera de rango |
+| PATCH | `/api/alertas/{id}/resolver` | Resolver alerta al aplicar corrección |
+| GET | `/api/acciones?puntoId=&alertaId=` | Acciones correctivas |
+| POST | `/api/acciones` | Registrar acción correctiva |
+| PUT | `/api/acciones/{id}` | Actualizar acción |
+| DELETE | `/api/acciones/{id}` | Eliminar acción (Supervisor/Jefatura) |
+| PATCH | `/api/acciones/{id}/validar` | Validar y cerrar acción |
+
+### API externa
+
+- **Open-Meteo** — `https://api.open-meteo.com/v1/forecast` con coordenadas de
+  cada granja (Melipilla, Paine y Talagante). Se muestra en el panel y no
+  requiere clave.
+
+## Pruebas unitarias
+
+```powershell
+cd App
+.\gradlew.bat :app:testDebugUnitTest
+```
+
+**21 pruebas** (JUnit 5 + kotlinx-coroutines-test + MockK en los mappers):
+
+| Clase | Pruebas | Qué cubre |
+|---|---:|---|
+| `CalculoEstadoCloroTest` | 3 | Normal, advertencia y crítico en los bordes |
+| `UltimasPorPuntoTest` | 3 | Última medición por punto, sin duplicados |
+| `MedicionMapperTest` | 2 | DTO de `ms-mediciones` ↔ entidad Room |
+| `OperacionesMapperTest` | 5 | Alertas y acciones de `ms-operaciones` |
+| `ClimaCoordenadasTest` | 3 | Coordenadas y fallback de granja |
+| `ExampleUnitTest` | 5 | Utilidades generales |
+
+El backend suma **24 pruebas** (10 de `ms-mediciones` y 14 de
+`ms-operaciones`), documentadas en el repositorio del backend.
+
+## APK firmado (release)
+
+| Artefacto | Ruta |
+|---|---|
+| APK firmado | [`apk/AppCloro-v1.0-release.apk`](apk/AppCloro-v1.0-release.apk) |
+| Keystore | [`keystore/appcloro-release.jks`](keystore/appcloro-release.jks) |
+| Credenciales | [`keystore.properties`](keystore.properties) |
+| Configuración | `signingConfigs` en `app/build.gradle.kts` |
+
+- Alias: `appcloro`
+- Contraseña del keystore y de la clave: `AppCloro2026` (llave de demostración
+  del proyecto, **no usar en producción**)
+- Validez: 10.000 días, RSA 2048
+- Firma: APK Signature Scheme v2 verificada con `apksigner`
+- SHA-256 del APK incluido: `9FD4D28E0484C3A519D736802A2C6E7BC7A8360212DFBC8817FDEEC7FBAA9E3B`
+
+Para regenerar el APK:
+
+```powershell
+cd App
+.\gradlew.bat :app:assembleRelease
+copy app\build\outputs\apk\release\app-release.apk apk\AppCloro-v1.0-release.apk
+```
+
+Para verificar la firma:
+
+```powershell
+$bt = "$env:LOCALAPPDATA\Android\Sdk\build-tools\36.0.0"
+& "$bt\apksigner.bat" verify --verbose apk\AppCloro-v1.0-release.apk
+```
+
+> El APK del repositorio está compilado con `API_HOST=10.0.2.2` (emulador).
+> Para un celular, cambia `local.properties`, ejecuta `assembleRelease` y
+> reemplaza el archivo en `apk/`.
+
+## Limitaciones y notas de la defensa
+
+- El login es simple (sin JWT ni HTTPS): es una simplificación acordada para el
+  alcance de la evaluación. Las contraseñas se guardan con SHA-256 en el
+  backend.
+- La restricción de eliminar/validar acciones por rol se aplica en la app; el
+  backend no valida roles en cada endpoint.
+- Los sensores son simulados por `ms-mediciones`; no hay hardware real.
+- La foto de respaldo se guarda como URI local en el teléfono; el backend
+  conserva la referencia, no el archivo.
+- El keystore y sus credenciales están en el repositorio porque la entrega lo
+  exige; en un proyecto real irían fuera del control de versiones.

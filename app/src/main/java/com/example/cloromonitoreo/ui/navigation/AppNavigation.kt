@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -66,6 +67,12 @@ fun AppNavigation(
     val rolUsuario = authState.usuarioAutenticado?.rol?.name ?: "OPERARIO"
 
     val mostrarBarras = currentRoute != AppRoutes.LOGIN
+
+    // Al entrar al panel (por ejemplo después del login) el menú lateral debe
+    // quedar cerrado; si no, aparece abierto tapando la pantalla de inicio.
+    LaunchedEffect(mostrarBarras) {
+        if (mostrarBarras) drawerState.close()
+    }
 
     val tituloTopBar = when (currentRoute) {
         AppRoutes.HOME -> "Panel de Control"
@@ -219,11 +226,11 @@ fun AppNavigation(
                     DetallePuntoScreen(
                         viewModel = monitoreoViewModel,
                         onVolver = { navController.popBackStack() },
-                        onRegistrarAccion = { puntoId ->
+                        onRegistrarAccion = { puntoId, granja, galpon ->
                             registroAccionViewModel.inicializarFormulario(
                                 puntoId = puntoId,
-                                granja = monitoreoViewModel.uiState.value.granjaSeleccionada,
-                                galpon = "Galpón 1",
+                                granja = granja,
+                                galpon = galpon,
                                 responsable = nombreUsuario
                             )
                             navController.navigate(AppRoutes.REGISTRO_ACCION)

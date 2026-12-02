@@ -35,7 +35,7 @@ import com.example.cloromonitoreo.ui.viewmodel.MonitoreoViewModel
 fun DetallePuntoScreen(
     viewModel: MonitoreoViewModel,
     onVolver: () -> Unit,
-    onRegistrarAccion: (String) -> Unit
+    onRegistrarAccion: (puntoId: String, granja: String, galpon: String) -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val mediciones by viewModel.mediciones.collectAsStateWithLifecycle()
@@ -84,7 +84,13 @@ fun DetallePuntoScreen(
 
                 BotonesDetalle(
                     onVolver = onVolver,
-                    onRegistrarAccion = { onRegistrarAccion(puntoId) }
+                    onRegistrarAccion = {
+                        onRegistrarAccion(
+                            puntoId,
+                            actual?.granja ?: uiState.granjaSeleccionada,
+                            actual?.galpon ?: "Galpón 1"
+                        )
+                    }
                 )
             }
         } else {
@@ -107,7 +113,13 @@ fun DetallePuntoScreen(
                     TarjetaInfoPunto(actual = actual, granjaFallback = uiState.granjaSeleccionada)
                     BotonesDetalle(
                         onVolver = onVolver,
-                        onRegistrarAccion = { onRegistrarAccion(puntoId) }
+                        onRegistrarAccion = {
+                            onRegistrarAccion(
+                                puntoId,
+                                actual?.granja ?: uiState.granjaSeleccionada,
+                                actual?.galpon ?: "Galpón 1"
+                            )
+                        }
                     )
                 }
 

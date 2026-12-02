@@ -235,7 +235,7 @@ cd App
 .\gradlew.bat :app:testDebugUnitTest
 ```
 
-**21 pruebas** (JUnit 5 + kotlinx-coroutines-test + MockK en los mappers):
+**21 pruebas** (JUnit 4 + aserciones sobre mappers y reglas de negocio):
 
 | Clase | Pruebas | Qué cubre |
 |---|---:|---|

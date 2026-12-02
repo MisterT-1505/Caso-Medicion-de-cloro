@@ -33,6 +33,7 @@ La app consume dos microservicios Spring Boot del repositorio `AppCloroBackend`:
 | Operario | `operario@appcloro.cl` | `123456` |
 | Supervisor | `supervisor@appcloro.cl` | `123456` |
 | Operario | `javier@appcloro.cl` | `123456` |
+| Jefatura | `jefatura@appcloro.cl` | `123456` |
 
 ## Compilación y pruebas
 

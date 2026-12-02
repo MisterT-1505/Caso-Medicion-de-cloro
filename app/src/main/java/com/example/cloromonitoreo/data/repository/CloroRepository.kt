@@ -66,29 +66,7 @@ class CloroRepository(
         }
 
         if (medicion.nivelCloroPpm < 3.00 || medicion.nivelCloroPpm > 5.00) {
-            runCatching {
-                val tipoDesviacion = if (medicion.nivelCloroPpm < 3.00) {
-                    "CLORO_INSUFICIENTE"
-                } else {
-                    "CLORO_EXCESIVO"
-                }
-                val nivelGravedad = if (medicion.nivelCloroPpm < 2.00 || medicion.nivelCloroPpm > 6.00) {
-                    "CRITICO"
-                } else {
-                    "ADVERTENCIA"
-                }
-                operacionesApi.crearAlerta(
-                    AlertaRequestDto(
-                        puntoId = medicion.puntoId,
-                        granja = medicion.granja,
-                        galpon = medicion.galpon,
-                        nivelPpm = medicion.nivelCloroPpm,
-                        tipoDesviacion = tipoDesviacion,
-                        nivelGravedad = nivelGravedad,
-                        fechaHora = medicion.fechaHora
-                    )
-                )
-            }
+            crearAlertaSiHayDesviacion(medicion)
         }
 
         if (medicion.nivelCloroPpm < 2.00 || medicion.nivelCloroPpm > 6.00) {
@@ -111,12 +89,44 @@ class CloroRepository(
         else -> e.message ?: e.javaClass.simpleName
     }
 
+    /**
+     * Crea una alerta en ms-operaciones cuando la medición está fuera del
+     * rango normal (3.00 a 5.00 ppm).
+     *
+     * Se usa tanto al registrar una medición a mano como al sincronizar los
+     * sensores simulados. Si ms-operaciones no responde, se ignora: la
+     * medición ya quedó guardada y la app no debe fallar por una alerta.
+     */
+    private suspend fun crearAlertaSiHayDesviacion(medicion: MedicionEntity) {
+        val ppm = medicion.nivelCloroPpm
+        if (ppm in 3.00..5.00) return
+
+        val tipoDesviacion = if (ppm < 3.00) "CLORO_INSUFICIENTE" else "CLORO_EXCESIVO"
+        val nivelGravedad = if (ppm < 2.00 || ppm > 6.00) "CRITICO" else "ADVERTENCIA"
+
+        runCatching {
+            operacionesApi.crearAlerta(
+                AlertaRequestDto(
+                    puntoId = medicion.puntoId,
+                    granja = medicion.granja,
+                    galpon = medicion.galpon,
+                    nivelPpm = ppm,
+                    tipoDesviacion = tipoDesviacion,
+                    nivelGravedad = nivelGravedad,
+                    fechaHora = medicion.fechaHora
+                )
+            )
+        }
+    }
+
     suspend fun sincronizarMedicionesDesdeApi(granja: String): Int {
         val nuevasMediciones = medicionesApi.simularMediciones(granja).map { it.toEntity() }
         medicionDao.insertarTodas(nuevasMediciones)
 
         var alertasCriticas = 0
         nuevasMediciones.forEach { med ->
+            crearAlertaSiHayDesviacion(med)
+
             if (med.nivelCloroPpm < 2.00 || med.nivelCloroPpm > 6.00) {
                 alertasCriticas++
                 notificacionHelper?.enviarAlertaCritica(

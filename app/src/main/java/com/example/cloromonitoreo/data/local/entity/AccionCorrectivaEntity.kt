@@ -7,6 +7,7 @@ import androidx.room.PrimaryKey
 data class AccionCorrectivaEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Int = 0,
+    val remotoId: String? = null,
     val alertaId: String,
     val puntoId: String,
     val descripcion: String,

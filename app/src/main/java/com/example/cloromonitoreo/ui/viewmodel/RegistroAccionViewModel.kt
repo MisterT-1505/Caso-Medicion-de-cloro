@@ -18,6 +18,7 @@ import java.util.Date
 import java.util.Locale
 
 data class RegistroAccionUiState(
+    val alertaId: String = "",
     val puntoId: String = "",
     val granja: String = "Granja Melipilla",
     val galpon: String = "Galpón 1",
@@ -40,9 +41,16 @@ class RegistroAccionViewModel(
     private val _uiState = MutableStateFlow(RegistroAccionUiState())
     val uiState: StateFlow<RegistroAccionUiState> = _uiState.asStateFlow()
 
-    fun inicializarFormulario(puntoId: String, granja: String, galpon: String, responsable: String) {
+    fun inicializarFormulario(
+        puntoId: String,
+        granja: String,
+        galpon: String,
+        responsable: String,
+        alertaId: String? = null
+    ) {
         _uiState.update {
             it.copy(
+                alertaId = alertaId ?: "ALT-$puntoId",
                 puntoId = puntoId,
                 granja = granja,
                 galpon = galpon,
@@ -135,9 +143,10 @@ class RegistroAccionViewModel(
 
         viewModelScope.launch {
             val ahora = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date())
+            val alertaIdFinal = _uiState.value.alertaId.ifBlank { "ALT-${_uiState.value.puntoId}" }
 
             val accion = AccionCorrectivaEntity(
-                alertaId = "ALT-${_uiState.value.puntoId}",
+                alertaId = alertaIdFinal,
                 puntoId = _uiState.value.puntoId,
                 descripcion = desc,
                 responsable = resp,

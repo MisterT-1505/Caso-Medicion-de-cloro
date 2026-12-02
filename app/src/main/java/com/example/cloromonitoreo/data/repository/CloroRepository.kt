@@ -5,7 +5,12 @@ import com.example.cloromonitoreo.data.local.dao.AccionCorrectivaDao
 import com.example.cloromonitoreo.data.local.dao.MedicionDao
 import com.example.cloromonitoreo.data.local.entity.AccionCorrectivaEntity
 import com.example.cloromonitoreo.data.local.entity.MedicionEntity
+import com.example.cloromonitoreo.data.model.Alerta
 import com.example.cloromonitoreo.data.remote.MedicionesApi
+import com.example.cloromonitoreo.data.remote.OperacionesApi
+import com.example.cloromonitoreo.data.remote.RetrofitClient
+import com.example.cloromonitoreo.data.remote.dto.AccionCorrectivaRequestDto
+import com.example.cloromonitoreo.data.remote.dto.AlertaRequestDto
 import com.example.cloromonitoreo.data.remote.dto.MedicionRequestDto
 import com.example.cloromonitoreo.data.remote.toEntity
 import kotlinx.coroutines.flow.Flow
@@ -26,7 +31,8 @@ class CloroRepository(
     private val medicionDao: MedicionDao,
     private val accionCorrectivaDao: AccionCorrectivaDao,
     private val medicionesApi: MedicionesApi,
-    private val notificacionHelper: NotificacionHelper? = null
+    private val notificacionHelper: NotificacionHelper? = null,
+    private val operacionesApi: OperacionesApi = RetrofitClient.operacionesApi
 ) {
     val todasLasMediciones: Flow<List<MedicionEntity>> = medicionDao.obtenerTodas()
     val todasLasAcciones: Flow<List<AccionCorrectivaEntity>> = accionCorrectivaDao.obtenerTodas()
@@ -34,10 +40,6 @@ class CloroRepository(
     fun obtenerPorGranja(granja: String): Flow<List<MedicionEntity>> = medicionDao.obtenerPorGranja(granja)
     fun obtenerHistorialPunto(puntoId: String): Flow<List<MedicionEntity>> = medicionDao.obtenerHistorialPunto(puntoId)
 
-    /**
-     * Trae el historial de una granja desde ms-mediciones y reemplaza la caché
-     * local de esa granja. Así el panel no acumula registros repetidos.
-     */
     suspend fun refrescarDesdeApi(granja: String) {
         val remotas = medicionesApi.obtenerMediciones(granja = granja)
         medicionDao.eliminarPorGranja(granja)
@@ -59,10 +61,34 @@ class CloroRepository(
             medicionDao.insertar(entidad)
             ResultadoRegistroMedicion.EnBackend(entidad)
         } catch (e: Exception) {
-            // Si el backend no está disponible, se conserva el registro local
-            // y se informa al usuario para que sepa que NO llegó al servidor.
             medicionDao.insertar(medicion)
             ResultadoRegistroMedicion.SoloLocal(medicion, describirError(e))
+        }
+
+        if (medicion.nivelCloroPpm < 3.00 || medicion.nivelCloroPpm > 5.00) {
+            runCatching {
+                val tipoDesviacion = if (medicion.nivelCloroPpm < 3.00) {
+                    "CLORO_INSUFICIENTE"
+                } else {
+                    "CLORO_EXCESIVO"
+                }
+                val nivelGravedad = if (medicion.nivelCloroPpm < 2.00 || medicion.nivelCloroPpm > 6.00) {
+                    "CRITICO"
+                } else {
+                    "ADVERTENCIA"
+                }
+                operacionesApi.crearAlerta(
+                    AlertaRequestDto(
+                        puntoId = medicion.puntoId,
+                        granja = medicion.granja,
+                        galpon = medicion.galpon,
+                        nivelPpm = medicion.nivelCloroPpm,
+                        tipoDesviacion = tipoDesviacion,
+                        nivelGravedad = nivelGravedad,
+                        fechaHora = medicion.fechaHora
+                    )
+                )
+            }
         }
 
         if (medicion.nivelCloroPpm < 2.00 || medicion.nivelCloroPpm > 6.00) {
@@ -104,15 +130,86 @@ class CloroRepository(
         return alertasCriticas
     }
 
+    suspend fun obtenerAlertasDesdeApi(
+        granja: String? = null,
+        resuelta: Boolean? = false
+    ): List<Alerta> {
+        return operacionesApi.listarAlertas(granja = granja, resuelta = resuelta)
+            .map { it.toDomain() }
+    }
+
+    suspend fun resolverAlertaEnApi(alertaId: String) {
+        operacionesApi.resolverAlerta(alertaId)
+    }
+
+    suspend fun refrescarAccionesDesdeApi() {
+        val remotas = operacionesApi.listarAcciones()
+        accionCorrectivaDao.eliminarTodas()
+        accionCorrectivaDao.insertarTodas(remotas.map { it.toEntity() })
+    }
+
     suspend fun registrarAccionCorrectiva(accion: AccionCorrectivaEntity) {
-        accionCorrectivaDao.insertar(accion)
+        val entidadFinal = try {
+            val creada = operacionesApi.crearAccion(
+                AccionCorrectivaRequestDto(
+                    alertaId = accion.alertaId,
+                    puntoId = accion.puntoId,
+                    descripcion = accion.descripcion,
+                    responsable = accion.responsable,
+                    nuevoNivelPpm = accion.nuevoNivelPpm,
+                    fechaHora = accion.fechaHora,
+                    imagenUri = accion.imagenUri
+                )
+            )
+            runCatching { operacionesApi.resolverAlerta(accion.alertaId) }
+            creada.toEntity()
+        } catch (_: Exception) {
+            accion
+        }
+        accionCorrectivaDao.insertar(entidadFinal)
+    }
+
+    suspend fun validarAccionCorrectiva(accion: AccionCorrectivaEntity) {
+        val entidadValidada = try {
+            if (!accion.remotoId.isNullOrBlank()) {
+                operacionesApi.validarAccion(accion.remotoId).toEntity(localId = accion.id)
+            } else {
+                accion.copy(validadaPorSupervisor = true)
+            }
+        } catch (_: Exception) {
+            accion.copy(validadaPorSupervisor = true)
+        }
+        accionCorrectivaDao.actualizar(entidadValidada)
     }
 
     suspend fun actualizarAccionCorrectiva(accion: AccionCorrectivaEntity) {
-        accionCorrectivaDao.actualizar(accion)
+        val entidadActualizada = try {
+            if (!accion.remotoId.isNullOrBlank()) {
+                operacionesApi.actualizarAccion(
+                    accion.remotoId,
+                    AccionCorrectivaRequestDto(
+                        alertaId = accion.alertaId,
+                        puntoId = accion.puntoId,
+                        descripcion = accion.descripcion,
+                        responsable = accion.responsable,
+                        nuevoNivelPpm = accion.nuevoNivelPpm,
+                        fechaHora = accion.fechaHora,
+                        imagenUri = accion.imagenUri
+                    )
+                ).toEntity(localId = accion.id)
+            } else {
+                accion
+            }
+        } catch (_: Exception) {
+            accion
+        }
+        accionCorrectivaDao.actualizar(entidadActualizada)
     }
 
     suspend fun eliminarAccionCorrectiva(accion: AccionCorrectivaEntity) {
+        if (!accion.remotoId.isNullOrBlank()) {
+            runCatching { operacionesApi.eliminarAccion(accion.remotoId) }
+        }
         accionCorrectivaDao.eliminar(accion)
     }
 

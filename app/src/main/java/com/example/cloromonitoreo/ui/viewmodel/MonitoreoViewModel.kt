@@ -40,6 +40,7 @@ class MonitoreoViewModel(
     init {
         viewModelScope.launch {
             repository.sembrarDatosIniciales()
+            runCatching { repository.refrescarAccionesDesdeApi() }
             try {
                 repository.refrescarDesdeApi(_uiState.value.granjaSeleccionada)
                 _uiState.update { it.copy(mensajeApi = "Datos cargados desde el backend") }
@@ -64,6 +65,12 @@ class MonitoreoViewModel(
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = emptyList()
         )
+
+    fun refrescarAcciones() {
+        viewModelScope.launch {
+            runCatching { repository.refrescarAccionesDesdeApi() }
+        }
+    }
 
     fun seleccionarGranja(granja: String) {
         _uiState.update { it.copy(granjaSeleccionada = granja, mensajeApi = null) }
@@ -128,15 +135,15 @@ class MonitoreoViewModel(
                 is ResultadoRegistroMedicion.EnBackend -> _uiState.update {
                     it.copy(
                         mensajeRegistro = "Medición guardada en el backend: " +
-                            "$puntoId = ${resultado.medicion.nivelCloroPpm} ppm"
+                                "$puntoId = ${resultado.medicion.nivelCloroPpm} ppm"
                     )
                 }
 
                 is ResultadoRegistroMedicion.SoloLocal -> _uiState.update {
                     it.copy(
                         mensajeRegistro = "ATENCIÓN: la medición quedó solo en el teléfono " +
-                            "(${resultado.motivo}). No llegó al backend " +
-                            "(${BuildConfig.API_MEDICIONES_BASE_URL})."
+                                "(${resultado.motivo}). No llegó al backend " +
+                                "(${BuildConfig.API_MEDICIONES_BASE_URL})."
                     )
                 }
             }
@@ -145,9 +152,7 @@ class MonitoreoViewModel(
 
     fun validarAccionPorSupervisor(accion: AccionCorrectivaEntity) {
         viewModelScope.launch {
-            repository.actualizarAccionCorrectiva(
-                accion.copy(validadaPorSupervisor = true)
-            )
+            repository.validarAccionCorrectiva(accion)
         }
     }
 

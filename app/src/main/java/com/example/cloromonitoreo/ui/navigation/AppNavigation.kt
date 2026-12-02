@@ -233,12 +233,13 @@ fun AppNavigation(
                 composable(AppRoutes.ALERTAS) {
                     AlertasScreen(
                         viewModel = alertasViewModel,
-                        onResolverAlerta = { puntoId ->
+                        onResolverAlerta = { alerta ->
                             registroAccionViewModel.inicializarFormulario(
-                                puntoId = puntoId,
-                                granja = "Granja Melipilla",
-                                galpon = "Galpón 1",
-                                responsable = nombreUsuario
+                                puntoId = alerta.puntoId,
+                                granja = alerta.granja,
+                                galpon = alerta.galpon,
+                                responsable = nombreUsuario,
+                                alertaId = alerta.id
                             )
                             navController.navigate(AppRoutes.REGISTRO_ACCION)
                         }
@@ -248,6 +249,8 @@ fun AppNavigation(
                     RegistroAccionScreen(
                         viewModel = registroAccionViewModel,
                         onGuardadoExitoso = {
+                            alertasViewModel.cargarAlertas()
+                            monitoreoViewModel.refrescarAcciones()
                             navController.popBackStack()
                         },
                         onCancelar = { navController.popBackStack() }

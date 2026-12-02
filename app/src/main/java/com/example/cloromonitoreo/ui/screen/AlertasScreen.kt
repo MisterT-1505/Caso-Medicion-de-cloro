@@ -15,15 +15,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,10 +43,14 @@ import java.util.Locale
 @Composable
 fun AlertasScreen(
     viewModel: AlertasViewModel,
-    onResolverAlerta: (String) -> Unit
+    onResolverAlerta: (Alerta) -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val alertas by viewModel.alertasActivas.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) {
+        viewModel.cargarAlertas()
+    }
 
     val alertasFiltradas = if (uiState.soloCriticas) {
         alertas.filter { it.nivelGravedad == CloroEstado.CRITICO }
@@ -63,14 +70,30 @@ fun AlertasScreen(
                     .fillMaxSize()
                     .padding(16.dp)
             ) {
-                Text(
-                    text = "Alertas y Desviaciones",
-                    modifier = Modifier.graphicsLayer {
-                        scaleX = escalaTitulo
-                        scaleY = escalaTitulo
-                    },
-                    style = MaterialTheme.typography.headlineSmall
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Alertas y Desviaciones",
+                        modifier = Modifier.graphicsLayer {
+                            scaleX = escalaTitulo
+                            scaleY = escalaTitulo
+                        },
+                        style = MaterialTheme.typography.headlineSmall
+                    )
+                    IconButton(onClick = viewModel::cargarAlertas, enabled = !uiState.cargando) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Actualizar alertas")
+                    }
+                }
+                uiState.mensajeEstado?.let { mensaje ->
+                    Text(
+                        text = mensaje,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 Spacer(modifier = Modifier.height(8.dp))
                 FilterChip(
                     selected = uiState.soloCriticas,
@@ -94,14 +117,30 @@ fun AlertasScreen(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    Text(
-                        text = "Alertas y Desviaciones",
-                        modifier = Modifier.graphicsLayer {
-                            scaleX = escalaTitulo
-                            scaleY = escalaTitulo
-                        },
-                        style = MaterialTheme.typography.headlineSmall
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Alertas y Desviaciones",
+                            modifier = Modifier.graphicsLayer {
+                                scaleX = escalaTitulo
+                                scaleY = escalaTitulo
+                            },
+                            style = MaterialTheme.typography.headlineSmall
+                        )
+                        IconButton(onClick = viewModel::cargarAlertas, enabled = !uiState.cargando) {
+                            Icon(Icons.Default.Refresh, contentDescription = "Actualizar alertas")
+                        }
+                    }
+                    uiState.mensajeEstado?.let { mensaje ->
+                        Text(
+                            text = mensaje,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     Text(
                         text = "Panel de supervisión rápida de anomalías sanitarias en bebederos. Filtre por eventos críticos para priorizar:",
                         style = MaterialTheme.typography.bodyMedium
@@ -128,7 +167,7 @@ fun AlertasScreen(
 @Composable
 private fun ListaTarjetasAlertas(
     alertas: List<Alerta>,
-    onResolverAlerta: (String) -> Unit
+    onResolverAlerta: (Alerta) -> Unit
 ) {
     if (alertas.isEmpty()) {
         Text(
@@ -164,7 +203,7 @@ private fun ListaTarjetasAlertas(
                             )
                             Icon(Icons.Default.Warning, contentDescription = null, tint = Color.Red)
                         }
-                        Text(text = "Punto: ${alerta.puntoId}")
+                        Text(text = "Punto: ${alerta.puntoId} (${alerta.id})")
                         Text(text = "Desviación: ${alerta.tipoDesviacion.descripcion}")
                         Text(
                             text = "Nivel detectado: ${String.format(Locale.US, "%.2f", alerta.nivelPpm)} ppm",
@@ -173,7 +212,7 @@ private fun ListaTarjetasAlertas(
                         Text(text = "Hora: ${alerta.fechaHora}")
                         Spacer(modifier = Modifier.height(8.dp))
                         Button(
-                            onClick = { onResolverAlerta(alerta.puntoId) },
+                            onClick = { onResolverAlerta(alerta) },
                             modifier = Modifier.align(Alignment.End)
                         ) {
                             Text("Aplicar Corrección")

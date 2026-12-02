@@ -14,11 +14,17 @@ interface AccionCorrectivaDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertar(accion: AccionCorrectivaEntity)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertarTodas(acciones: List<AccionCorrectivaEntity>)
+
     @Update
     suspend fun actualizar(accion: AccionCorrectivaEntity)
 
     @Delete
     suspend fun eliminar(accion: AccionCorrectivaEntity)
+
+    @Query("DELETE FROM acciones_correctivas")
+    suspend fun eliminarTodas()
 
     @Query("SELECT * FROM acciones_correctivas ORDER BY id DESC")
     fun obtenerTodas(): Flow<List<AccionCorrectivaEntity>>

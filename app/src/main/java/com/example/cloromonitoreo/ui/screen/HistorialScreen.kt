@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,6 +47,9 @@ fun HistorialScreen(
     val mediciones by viewModel.mediciones.collectAsStateWithLifecycle()
     val acciones by viewModel.accionesCorrectivas.collectAsStateWithLifecycle()
     var verAcciones by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        viewModel.refrescarAcciones()
+    }
 
     val periodos = listOf("24 horas", "7 días", "30 días")
 

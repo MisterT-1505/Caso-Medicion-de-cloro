@@ -11,7 +11,7 @@ import com.example.cloromonitoreo.data.local.entity.MedicionEntity
 
 @Database(
     entities = [MedicionEntity::class, AccionCorrectivaEntity::class],
-    version = 3, // 3: se limpia la caché local al cambiar el formato de fecha
+    version = 4, // 4: se agrega remotoId a acciones_correctivas para sincronizar con ms-operaciones
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {

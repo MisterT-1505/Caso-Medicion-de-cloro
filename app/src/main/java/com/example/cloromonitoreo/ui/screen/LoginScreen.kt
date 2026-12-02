@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -20,6 +21,7 @@ import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -46,7 +48,6 @@ fun LoginScreen(
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         if (maxWidth < 600.dp) {
-            // MODO COMPACTO / VERTICAL
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -66,7 +67,6 @@ fun LoginScreen(
                 TarjetaCuentasDemo(viewModel = viewModel)
             }
         } else {
-            // MODO EXPANDIDO / HORIZONTAL (2 Columnas)
             Row(
                 modifier = Modifier
                     .fillMaxSize()
@@ -133,6 +133,7 @@ private fun FormularioLogin(
         leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
         isError = state.errorCorreo != null,
         supportingText = { state.errorCorreo?.let { Text(it) } },
+        enabled = !state.isLoading,
         singleLine = true,
         modifier = Modifier.fillMaxWidth()
     )
@@ -148,19 +149,39 @@ private fun FormularioLogin(
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
         isError = state.errorContrasena != null,
         supportingText = { state.errorContrasena?.let { Text(it) } },
+        enabled = !state.isLoading,
         singleLine = true,
         modifier = Modifier.fillMaxWidth()
     )
+
+    state.errorGeneral?.let { mensaje ->
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = mensaje,
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
 
     Spacer(modifier = Modifier.height(16.dp))
 
     Button(
         onClick = { viewModel.iniciarSesion(onLoginSuccess) },
+        enabled = !state.isLoading,
         modifier = Modifier
             .fillMaxWidth()
             .height(50.dp)
     ) {
-        Text("Ingresar")
+        if (state.isLoading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(20.dp),
+                strokeWidth = 2.dp,
+                color = MaterialTheme.colorScheme.onPrimary
+            )
+        } else {
+            Text("Ingresar")
+        }
     }
 }
 
@@ -174,26 +195,26 @@ private fun TarjetaCuentasDemo(viewModel: AuthViewModel) {
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Text(
-                text = "Cuentas de demostración (MVP):",
+                text = "Cuentas de prueba (ms-operaciones):",
                 style = MaterialTheme.typography.labelMedium
             )
             TextButton(onClick = {
-                viewModel.onCorreoChange("operario@empresa.cl")
-                viewModel.onContrasenaChange("1234")
+                viewModel.onCorreoChange("operario@appcloro.cl")
+                viewModel.onContrasenaChange("123456")
             }) {
-                Text("Operario: operario@empresa.cl")
+                Text("Operario: operario@appcloro.cl")
             }
             TextButton(onClick = {
-                viewModel.onCorreoChange("supervisor@empresa.cl")
-                viewModel.onContrasenaChange("1234")
+                viewModel.onCorreoChange("supervisor@appcloro.cl")
+                viewModel.onContrasenaChange("123456")
             }) {
-                Text("Supervisor: supervisor@empresa.cl")
+                Text("Supervisor: supervisor@appcloro.cl")
             }
             TextButton(onClick = {
-                viewModel.onCorreoChange("jefatura@empresa.cl")
-                viewModel.onContrasenaChange("1234")
+                viewModel.onCorreoChange("javier@appcloro.cl")
+                viewModel.onContrasenaChange("123456")
             }) {
-                Text("Jefatura: jefatura@empresa.cl")
+                Text("Operario G2: javier@appcloro.cl")
             }
         }
     }

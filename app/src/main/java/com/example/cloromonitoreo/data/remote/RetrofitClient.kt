@@ -33,6 +33,15 @@ object RetrofitClient {
             .create(MedicionesApi::class.java)
     }
 
+    val operacionesApi: OperacionesApi by lazy {
+        Retrofit.Builder()
+            .baseUrl(BuildConfig.API_OPERACIONES_BASE_URL)
+            .client(httpClient)
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+            .create(OperacionesApi::class.java)
+    }
+
     /** Open-Meteo: API pública de clima, sin clave. */
     val climaApi: ClimaApi by lazy {
         Retrofit.Builder()

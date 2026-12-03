@@ -178,6 +178,54 @@ API_OPS_PORT=8082
    la IP LAN, recompilar y permitir los puertos 6767 y 8082 en el firewall de
    Windows.
 
+## Verificación del backend y consolas H2
+
+| Servicio | Health | Consola H2 |
+|---|---|---|
+| `ms-mediciones` | <http://localhost:6767/api/health> | <http://localhost:6767/h2-console> |
+| `ms-operaciones` | <http://localhost:8082/api/health> | <http://localhost:8082/h2-console> |
+
+Datos de conexión de H2 (los dos servicios):
+
+```text
+Driver:   org.h2.Driver
+Usuario:  sa
+Password: (vacía)
+JDBC URL ms-mediciones: jdbc:h2:file:./data/mediciones
+JDBC URL ms-operaciones: jdbc:h2:file:./data/operaciones
+```
+
+Tablas que puedes revisar:
+
+| Servicio | Tablas |
+|---|---|
+| `ms-mediciones` | `granjas`, `puntos_medicion`, `mediciones` |
+| `ms-operaciones` | `usuarios`, `alertas`, `acciones_correctivas` |
+
+Consultas útiles en la consola:
+
+```sql
+SELECT * FROM mediciones ORDER BY fecha_hora DESC;
+SELECT * FROM alertas WHERE resuelta = FALSE;
+SELECT * FROM acciones_correctivas;
+```
+
+> La consola solo funciona con el servicio levantado y en la misma máquina.
+> Las carpetas `data/` se crean solas en el primer arranque; si borras
+> `data/` con el servicio detenido, vuelven las semillas originales
+> (12 puntos y 3 alertas).
+
+### Prueba manual sugerida
+
+1. Abre los dos `health` y confirma `"status":"UP"`.
+2. Entra como operario y revisa el panel (contadores y clima).
+3. En Puntos cambia de granja y pulsa **Sincronizar lectura de sensores**.
+4. En Detalle registra `4.2` (normal) y luego `1.5` (crítico): la segunda debe
+   crear una alerta y una notificación.
+5. En Alertas aplica una corrección y verifica que la alerta desaparece.
+6. Entra como supervisor, abre Historial → Acciones Correctivas y valida la
+   acción; en H2 debe quedar `validada_por_supervisor = TRUE`.
+
 ## Credenciales de prueba (`ms-operaciones`)
 
 | Rol | Correo | Contraseña | Granja asignada |

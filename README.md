@@ -315,6 +315,8 @@ DAOs, que no se ejercitan con JUnit puro. Los paquetes con lógica cubierta son
 `data/local/entity` (82,6 %), `data/remote/dto` (56,4 %) y `data/model`
 (48,1 %). El reporte del backend es la evidencia principal de cobertura.
 
+![Reporte JaCoCo de las pruebas unitarias de la app](docs/jacoco/cobertura-app.jpg)
+
 ## APK firmado (release)
 
 | Artefacto | Ruta |

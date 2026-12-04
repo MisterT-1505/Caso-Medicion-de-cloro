@@ -297,6 +297,24 @@ cd App
 El backend suma **24 pruebas** (10 de `ms-mediciones` y 14 de
 `ms-operaciones`), documentadas en el repositorio del backend.
 
+### Cobertura de pruebas (JaCoCo)
+
+El build `debug` tiene habilitada la cobertura de pruebas unitarias
+(`enableUnitTestCoverage = true` en `app/build.gradle.kts`). Para generar el
+reporte:
+
+```powershell
+cd App
+.\gradlew.bat :app:createDebugUnitTestCoverageReport
+start app\build\reports\coverage\test\debug\index.html
+```
+
+Con las 21 pruebas actuales el reporte global es **5,6 % de líneas**. Es un
+número bajo porque JaCoCo incluye todas las pantallas Compose, ViewModels y
+DAOs, que no se ejercitan con JUnit puro. Los paquetes con lógica cubierta son
+`data/local/entity` (82,6 %), `data/remote/dto` (56,4 %) y `data/model`
+(48,1 %). El reporte del backend es la evidencia principal de cobertura.
+
 ## APK firmado (release)
 
 | Artefacto | Ruta |

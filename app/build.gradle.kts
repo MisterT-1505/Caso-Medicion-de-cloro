@@ -58,6 +58,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Genera el reporte de cobertura de las pruebas unitarias con JaCoCo.
+            enableUnitTestCoverage = true
+        }
         release {
             if (keystoreProperties.getProperty("storeFile") != null) {
                 signingConfig = signingConfigs.getByName("release")

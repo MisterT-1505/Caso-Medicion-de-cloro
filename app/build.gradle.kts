@@ -125,6 +125,9 @@ dependencies {
 
     // Pruebas unitarias y de UI
     testImplementation(libs.junit)
+    // Mocks y corrutinas para pruebas de ViewModels y repositorios
+    testImplementation("io.mockk:mockk:1.13.13")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))

@@ -1,6 +1,8 @@
 package com.example.cloromonitoreo.ui.screen
 
+import android.Manifest
 import android.annotation.SuppressLint
+import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -28,11 +30,16 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.example.cloromonitoreo.ui.viewmodel.RegistroAccionViewModel
@@ -45,6 +52,8 @@ fun RegistroAccionScreen(
     onCancelar: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    var mensajePermiso by remember { mutableStateOf<String?>(null) }
 
     val launcherCamara = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicturePreview()
@@ -54,11 +63,38 @@ fun RegistroAccionScreen(
         }
     }
 
+    val launcherPermisoCamara = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { concedido ->
+        if (concedido) {
+            mensajePermiso = null
+            launcherCamara.launch(null)
+        } else {
+            mensajePermiso = "Para tomar la foto debes permitir el acceso a la cámara. " +
+                "También puedes elegir una imagen desde Galería."
+        }
+    }
+
     val launcherGaleria = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
         if (uri != null) {
+            mensajePermiso = null
             viewModel.fotoDesdeGaleria(uri)
+        }
+    }
+
+    fun abrirCamara() {
+        val permisoConcedido = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.CAMERA
+        ) == PackageManager.PERMISSION_GRANTED
+
+        if (permisoConcedido) {
+            mensajePermiso = null
+            launcherCamara.launch(null)
+        } else {
+            launcherPermisoCamara.launch(Manifest.permission.CAMERA)
         }
     }
 
@@ -95,7 +131,8 @@ fun RegistroAccionScreen(
 
                 SeccionEvidenciaFotografica(
                     state = state,
-                    onAbrirCamara = { launcherCamara.launch(null) },
+                    mensajePermiso = mensajePermiso,
+                    onAbrirCamara = { abrirCamara() },
                     onAbrirGaleria = { launcherGaleria.launch("image/*") },
                     onLimpiarFoto = viewModel::limpiarFoto
                 )
@@ -153,7 +190,8 @@ fun RegistroAccionScreen(
                 ) {
                     SeccionEvidenciaFotografica(
                         state = state,
-                        onAbrirCamara = { launcherCamara.launch(null) },
+                        mensajePermiso = mensajePermiso,
+                        onAbrirCamara = { abrirCamara() },
                         onAbrirGaleria = { launcherGaleria.launch("image/*") },
                         onLimpiarFoto = viewModel::limpiarFoto
                     )
@@ -219,6 +257,7 @@ private fun FormularioCampos(
 @Composable
 private fun SeccionEvidenciaFotografica(
     state: com.example.cloromonitoreo.ui.viewmodel.RegistroAccionUiState,
+    mensajePermiso: String?,
     onAbrirCamara: () -> Unit,
     onAbrirGaleria: () -> Unit,
     onLimpiarFoto: () -> Unit
@@ -249,6 +288,14 @@ private fun SeccionEvidenciaFotografica(
             Spacer(modifier = Modifier.padding(horizontal = 4.dp))
             Text("Galería")
         }
+    }
+
+    if (mensajePermiso != null) {
+        Text(
+            text = mensajePermiso,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error
+        )
     }
 
     when {

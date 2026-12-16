@@ -338,7 +338,7 @@ DAOs, que no se ejercitan con JUnit puro. Los paquetes con lógica cubierta son
   del proyecto, **no usar en producción**)
 - Validez: 10.000 días, RSA 2048
 - Firma: APK Signature Scheme v2 verificada con `apksigner`
-- SHA-256 del APK incluido: `9FD4D28E0484C3A519D736802A2C6E7BC7A8360212DFBC8817FDEEC7FBAA9E3B`
+- SHA-256 del APK incluido: `841F4D3F26F41C27ABF1D196BA84BD38BD416C669302ACD663B3A75BEF671FB3`
 
 Para regenerar el APK:
 

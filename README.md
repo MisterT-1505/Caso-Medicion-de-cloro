@@ -316,11 +316,12 @@ cd App
 start app\build\reports\coverage\test\debug\index.html
 ```
 
-Con las 67 pruebas actuales el reporte global es **15 % de líneas**. Es un
-número bajo porque JaCoCo incluye todas las pantallas Compose, ViewModels y
-DAOs, que no se ejercitan con JUnit puro. Los paquetes con lógica cubierta son
-`data/local/entity` (82,6 %), `data/remote/dto` (56,4 %) y `data/model`
-(48,1 %). El reporte del backend es la evidencia principal de cobertura.
+Con las 67 pruebas actuales el reporte global es **24,5 % de líneas**. Es un
+número bajo porque JaCoCo incluye todas las pantallas Compose, que no se
+ejercitan con JUnit puro. Los paquetes con lógica cubierta son `ui/viewmodel`
+(86,4 %), `data/repository` (74,3 %), `data/local/entity` (100 %),
+`data/remote/dto` (83,5 %) y `data/model` (56,8 %). El reporte del backend es
+la evidencia principal de cobertura.
 
 ![Reporte JaCoCo de las pruebas unitarias de la app](docs/jacoco/cobertura-app.jpg)
 

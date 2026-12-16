@@ -283,7 +283,7 @@ cd App
 .\gradlew.bat :app:testDebugUnitTest
 ```
 
-**67 pruebas** (JUnit 4 + MockK + `kotlinx-coroutines-test`):
+**75 pruebas** (JUnit 4 + MockK + `kotlinx-coroutines-test`):
 
 | Clase | Pruebas | Qué cubre |
 |---|---:|---|
@@ -293,7 +293,7 @@ cd App
 | `OperacionesMapperTest` | 5 | Alertas y acciones de `ms-operaciones` |
 | `ClimaCoordenadasTest` | 3 | Coordenadas y fallback de granja |
 | `ClimaRepositoryTest` | 4 | Consulta y mapeo de clima desde Open-Meteo |
-| `CloroRepositoryTest` | 14 | Registro, sincronización, alertas y acciones |
+| `CloroRepositoryTest` | 22 | Registro, sincronización, alertas y CRUD de acciones |
 | `ClimaViewModelTest` | 5 | Carga, caché por granja y errores de clima |
 | `MonitoreoViewModelTest` | 11 | Estado de granjas, mediciones y validación |
 | `AuthViewModelTest` | 6 | Validación de login, errores HTTP/red y cierre |
@@ -316,14 +316,18 @@ cd App
 start app\build\reports\coverage\test\debug\index.html
 ```
 
-Con las 67 pruebas actuales el reporte global es **24,5 % de líneas**. Es un
+Con las 75 pruebas actuales el reporte global es **25,5 % de líneas**. Es un
 número bajo porque JaCoCo incluye todas las pantallas Compose, que no se
 ejercitan con JUnit puro. Los paquetes con lógica cubierta son `ui/viewmodel`
-(86,4 %), `data/repository` (74,3 %), `data/local/entity` (100 %),
+(86,4 %), `data/repository` (88,5 %), `data/local/entity` (100 %),
 `data/remote/dto` (83,5 %) y `data/model` (56,8 %). El reporte del backend es
 la evidencia principal de cobertura.
 
 ![Reporte JaCoCo de las pruebas unitarias de la app](docs/jacoco/cobertura-app.jpg)
+
+> En la captura, la columna `Cov` mide **instrucciones**; la cobertura de
+> líneas se lee en `Missed Lines` (por ejemplo, `data/repository` 169/191 =
+> 88,5 % y el total 707/2.771 = 25,5 %).
 
 ## APK firmado (release)
 

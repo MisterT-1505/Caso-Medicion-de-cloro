@@ -185,6 +185,7 @@ class FakeOperacionesApi : OperacionesApi {
     var errorCrearAccion: Exception? = null
     var errorListarAcciones: Exception? = null
     var errorValidar: Exception? = null
+    var errorActualizar: Exception? = null
 
     override suspend fun login(request: LoginRequestDto): UsuarioDto = UsuarioDto(
         id = "U1",
@@ -266,6 +267,7 @@ class FakeOperacionesApi : OperacionesApi {
         id: String,
         request: AccionCorrectivaRequestDto
     ): AccionCorrectivaDto {
+        errorActualizar?.let { throw it }
         accionesActualizadas.add(id)
         return AccionCorrectivaDto(
             id = id,

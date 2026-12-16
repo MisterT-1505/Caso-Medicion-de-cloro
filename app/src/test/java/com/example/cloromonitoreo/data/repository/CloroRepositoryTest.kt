@@ -14,6 +14,7 @@ import com.example.cloromonitoreo.fakes.FakeMedicionDao
 import com.example.cloromonitoreo.fakes.FakeOperacionesApi
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -256,6 +257,113 @@ class CloroRepositoryTest {
 
         repository.sembrarDatosIniciales()
         assertEquals(4, medicionDao.mediciones.size)
+    }
+
+    @Test
+    fun obtenerPorGranja_filtraLasMedicionesDeLaGranja() = runTest {
+        medicionDao.insertarTodas(
+            listOf(
+                medicionEntity(puntoId = "G1-P1", granja = "Granja Melipilla", ppm = 3.5),
+                medicionEntity(puntoId = "G2-P1", granja = "Granja Paine", ppm = 4.0)
+            )
+        )
+
+        val mediciones = repository.obtenerPorGranja("Granja Melipilla").first()
+
+        assertEquals(listOf("G1-P1"), mediciones.map { it.puntoId })
+    }
+
+    @Test
+    fun obtenerHistorialPunto_filtraPorPunto() = runTest {
+        medicionDao.insertarTodas(
+            listOf(
+                medicionEntity(puntoId = "G1-P1", ppm = 3.5),
+                medicionEntity(puntoId = "G1-P2", ppm = 4.0)
+            )
+        )
+
+        val historial = repository.obtenerHistorialPunto("G1-P2").first()
+
+        assertEquals(1, historial.size)
+        assertEquals("G1-P2", historial[0].puntoId)
+    }
+
+    @Test
+    fun obtenerAlertasDesdeApi_sinParametros_usaFiltrosPorDefecto() = runTest {
+        operacionesApi.alertas = listOf(
+            alertaDto(
+                id = "ALT-1",
+                granja = "Granja Melipilla",
+                nivelPpm = 4.5,
+                gravedad = "ADVERTENCIA",
+                tipo = "CLORO_EXCESIVO",
+                resuelta = false
+            ),
+            alertaDto(
+                id = "ALT-2",
+                granja = "Granja Melipilla",
+                nivelPpm = 1.0,
+                gravedad = "CRITICO",
+                tipo = "CLORO_INSUFICIENTE",
+                resuelta = true
+            )
+        )
+
+        val alertas = repository.obtenerAlertasDesdeApi()
+
+        assertEquals(1, alertas.size)
+        assertFalse(alertas[0].resuelta)
+    }
+
+    @Test
+    fun resolverAlertaEnApi_llamaAlBackend() = runTest {
+        repository.resolverAlertaEnApi("ALT-7")
+
+        assertEquals(listOf("ALT-7"), operacionesApi.alertasResueltas)
+    }
+
+    @Test
+    fun validarAccionCorrectiva_siLaApiFalla_marcaLaLocallyNoPropagaError() = runTest {
+        val accion = accionEntity(id = 6, remotoId = "ACC-6", validada = false)
+        accionDao.insertar(accion)
+        operacionesApi.errorValidar = IOException("sin red")
+
+        repository.validarAccionCorrectiva(accion)
+
+        assertTrue(accionDao.acciones.first { it.id == 6 }.validadaPorSupervisor)
+    }
+
+    @Test
+    fun actualizarAccionCorrectiva_conRemotoId_actualizaApiYRoom() = runTest {
+        val accion = accionEntity(id = 7, remotoId = "ACC-7", ppm = 4.5)
+        accionDao.insertar(accion)
+
+        repository.actualizarAccionCorrectiva(accion.copy(descripcion = "Nueva descripción"))
+
+        assertEquals(listOf("ACC-7"), operacionesApi.accionesActualizadas)
+        assertEquals("Nueva descripción", accionDao.acciones.first { it.id == 7 }.descripcion)
+    }
+
+    @Test
+    fun actualizarAccionCorrectiva_sinRemotoId_soloActualizaRoom() = runTest {
+        val accion = accionEntity(id = 8, remotoId = null, ppm = 4.2)
+        accionDao.insertar(accion)
+
+        repository.actualizarAccionCorrectiva(accion.copy(descripcion = "Solo local"))
+
+        assertTrue(operacionesApi.accionesActualizadas.isEmpty())
+        assertEquals("Solo local", accionDao.acciones.first { it.id == 8 }.descripcion)
+    }
+
+    @Test
+    fun actualizarAccionCorrectiva_siLaApiFalla_mantieneLosDatosLocales() = runTest {
+        val accion = accionEntity(id = 9, remotoId = "ACC-9", ppm = 3.8)
+        accionDao.insertar(accion)
+        operacionesApi.errorActualizar = IOException("sin red")
+
+        repository.actualizarAccionCorrectiva(accion.copy(descripcion = "Sin sincronizar"))
+
+        assertEquals("Sin sincronizar", accionDao.acciones.first { it.id == 9 }.descripcion)
     }
 
     private fun medicionEntity(

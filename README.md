@@ -7,7 +7,7 @@ desviaciones, registrar acciones correctivas y validarlas por supervisión.
 | | |
 |---|---|
 | **Asignatura** | DSY1105 — Desarrollo de Aplicaciones Móviles |
-| **Evaluación** | Parcial 4 (Experiencia 3): app funcional + microservicios + pruebas + APK firmado |
+| **Evaluación** | Evaluación Final Transversal (EFT): app funcional + microservicios + pruebas + APK firmado |
 | **Integrantes** | Benjamin ([MisterT-1505](https://github.com/MisterT-1505)) y Javier |
 | **App** | <https://github.com/MisterT-1505/Caso-Medicion-de-cloro> |
 | **Backend** | <https://github.com/MisterT-1505/AppCloroBackend> |
@@ -283,7 +283,7 @@ cd App
 .\gradlew.bat :app:testDebugUnitTest
 ```
 
-**21 pruebas** (JUnit 4 + aserciones sobre mappers y reglas de negocio):
+**67 pruebas** (JUnit 4 + MockK + `kotlinx-coroutines-test`):
 
 | Clase | Pruebas | Qué cubre |
 |---|---:|---|
@@ -292,6 +292,13 @@ cd App
 | `MedicionMapperTest` | 2 | DTO de `ms-mediciones` ↔ entidad Room |
 | `OperacionesMapperTest` | 5 | Alertas y acciones de `ms-operaciones` |
 | `ClimaCoordenadasTest` | 3 | Coordenadas y fallback de granja |
+| `ClimaRepositoryTest` | 4 | Consulta y mapeo de clima desde Open-Meteo |
+| `CloroRepositoryTest` | 14 | Registro, sincronización, alertas y acciones |
+| `ClimaViewModelTest` | 5 | Carga, caché por granja y errores de clima |
+| `MonitoreoViewModelTest` | 11 | Estado de granjas, mediciones y validación |
+| `AuthViewModelTest` | 6 | Validación de login, errores HTTP/red y cierre |
+| `RegistroAccionViewModelTest` | 3 | Validaciones y guardado de acción correctiva |
+| `AlertasViewModelTest` | 3 | Carga de alertas, fallback local y filtro crítico |
 | `ExampleUnitTest` | 5 | Utilidades generales |
 
 El backend suma **24 pruebas** (10 de `ms-mediciones` y 14 de
@@ -309,7 +316,7 @@ cd App
 start app\build\reports\coverage\test\debug\index.html
 ```
 
-Con las 21 pruebas actuales el reporte global es **5,6 % de líneas**. Es un
+Con las 67 pruebas actuales el reporte global es **15 % de líneas**. Es un
 número bajo porque JaCoCo incluye todas las pantallas Compose, ViewModels y
 DAOs, que no se ejercitan con JUnit puro. Los paquetes con lógica cubierta son
 `data/local/entity` (82,6 %), `data/remote/dto` (56,4 %) y `data/model`
